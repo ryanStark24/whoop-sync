@@ -36,8 +36,16 @@ jobs:
           DAYS_BACK: ${{ inputs.days_back || '3' }}
 
       - name: Rotate refresh token secret
-        if: ${{ steps.sync.outputs.refresh_token != '' }}
-        run: gh secret set WHOOP_REFRESH_TOKEN --body "$NEW_TOKEN" --repo "$GITHUB_REPOSITORY"
+        # always(): WHOOP has already rotated the token, so it must be saved even when the Notion part failed.
+        if: ${{ always() && steps.sync.outputs.refresh_token != '' }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh secret set WHOOP_REFRESH_TOKEN --body "$NEW_TOKEN" --repo "$GITHUB_REPOSITORY" && exit 0
+            echo "::warning::Saving the new WHOOP refresh token failed (try $i of 5), retrying"
+            sleep $((i * 10))
+          done
+          echo "::error::Could not save the rotated WHOOP refresh token. Re-run src/auth.mjs and update the secret by hand."
+          exit 1
         env:
           GH_TOKEN: ${{ secrets.REPO_PAT }}
           NEW_TOKEN: ${{ steps.sync.outputs.refresh_token }}

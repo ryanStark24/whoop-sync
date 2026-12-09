@@ -17,6 +17,8 @@ const zone = (rec) => (rec == null ? null : rec >= 67 ? "Green" : rec >= 34 ? "Y
 async function main() {
   // 1. Tokens (and hand the rotated refresh token back to the workflow)
   const t = await refresh(env("WHOOP_CLIENT_ID"), env("WHOOP_CLIENT_SECRET"), env("WHOOP_REFRESH_TOKEN"));
+  // Hide the new token from the run log: step outputs are not masked like secrets, and this repo's logs are public.
+  if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${t.refreshToken}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `refresh_token=${t.refreshToken}\n`);
   else console.log("New WHOOP_REFRESH_TOKEN (save it!):", t.refreshToken);
 
